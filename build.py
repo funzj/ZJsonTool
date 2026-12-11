@@ -132,10 +132,23 @@ def _zlog(msg):
     for pyc in glob.glob(os.path.join(os.path.dirname(EDGE), '__pycache__', 'edgechromium*.pyc')):
         os.remove(pyc)
 
+# 加解密库：PyInstaller 静态分析抓不全 Crypto 的算法子模块，显式声明
+HIDDEN = [
+    'Crypto.Hash.MD5', 'Crypto.Cipher.AES', 'Crypto.Cipher.DES', 'Crypto.Cipher.DES3',
+    'Crypto.PublicKey.RSA',
+    'Crypto.Cipher.PKCS1_v1_5', 'Crypto.Cipher.PKCS1_OAEP',
+    'Crypto.Signature.pkcs1_15', 'Crypto.Hash.SHA256', 'Crypto.Hash.SHA1',
+    'gmssl.sm2', 'gmssl.sm3', 'gmssl.sm4', 'gmssl.func',
+]
+hidden_args = []
+for h in HIDDEN:
+    hidden_args += ['--hidden-import', h]
+
 try:
     subprocess.run(
         [sys.executable, '-m', 'PyInstaller', '--clean', '--noconfirm',
-         '--onefile', '--windowed', '--name', NAME, '--icon', ICON, 'app.py'],
+         '--onefile', '--windowed', '--name', NAME, '--icon', ICON]
+        + hidden_args + ['app.py'],
         cwd=ROOT, check=True,
     )
 finally:
