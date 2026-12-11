@@ -853,6 +853,18 @@
     $('loading').style.display = 'none';
     setStatus('就绪');
   });
+  /* DEBUG_PROBE_BEGIN */
+  // 探针不依赖 pywebviewready 事件：页面脚本一跑起来就定时尝试回报后端。
+  // 只要日志出现「JS 探针: 页面脚本已执行」，就证明 JS 活着、桥接正常。
+  var probeTimer = setInterval(async function () {
+    try {
+      if (window.pywebview && window.pywebview.api && typeof window.pywebview.api.probe === 'function') {
+        await window.pywebview.api.probe('页面脚本已执行，JS 与后端桥接正常');
+        clearInterval(probeTimer);
+      }
+    } catch (e) {}
+  }, 500);
+  /* DEBUG_PROBE_END */
   setTimeout(function () { $('loading').style.display = 'none'; }, 3000);
 })();
 </script>
