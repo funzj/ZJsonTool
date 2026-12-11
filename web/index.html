@@ -44,6 +44,16 @@
   .menu-dropdown .menu-item:hover { background: var(--primary); color: #fff; }
   .menu-dropdown .sep { height: 1px; background: var(--border); margin: 4px 0; }
 
+  .actionbar {
+    background: var(--panel); border-bottom: 1px solid var(--border);
+    padding: 9px 16px; display: flex; flex-wrap: wrap;
+    align-items: center; gap: 8px; flex: none;
+  }
+  .actionbar-tag {
+    font-size: 11px; color: var(--primary); background: #eef3ff;
+    padding: 3px 8px; border-radius: 4px; margin-right: 2px;
+  }
+
   .toolbar {
     background: var(--panel); border-bottom: 1px solid var(--border);
     padding: 10px 16px; display: flex; flex-wrap: wrap;
@@ -220,6 +230,56 @@
     display: flex; align-items: center; justify-content: center;
     color: var(--muted); font-size: 14px; z-index: 99;
   }
+
+  /* 模块切换：工作区 */
+  .workspace { display: none; flex: 1; min-height: 0; flex-direction: column; }
+  .workspace.active { display: flex; }
+  .menu-label.active { background: #eef3ff; color: var(--primary); font-weight: 600; }
+
+  /* 加密模块 */
+  .crypto-wrap { padding: 16px; overflow: auto; flex: 1; }
+  .preset-bar {
+    display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+    background: var(--panel); border: 1px solid var(--border); border-radius: 6px;
+    padding: 10px 12px; margin-bottom: 14px;
+  }
+  .preset-bar .preset-title { font-size: 12px; font-weight: 600; color: var(--text); }
+  .preset-bar select { min-width: 150px; max-width: 240px; }
+  .preset-bar input[type=text] { min-width: 130px; max-width: 200px; }
+  .preset-bar .preset-msg { font-size: 11px; margin-left: auto; }
+  .preset-bar .preset-danger { color: var(--danger); }
+  .crypto-tabs { display: flex; gap: 4px; margin-bottom: 14px; border-bottom: 1px solid var(--border); }
+  .crypto-tab {
+    padding: 8px 18px; cursor: pointer; border: none; background: transparent;
+    color: var(--muted); border-bottom: 2px solid transparent; border-radius: 0;
+    font-size: 13px;
+  }
+  .crypto-tab:hover { color: var(--primary); border-color: transparent; }
+  .crypto-tab.active { color: var(--primary); border-bottom-color: var(--primary); font-weight: 600; }
+  .crypto-panel { display: none; }
+  .crypto-panel.active { display: block; }
+  .crypto-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; max-width: 1100px; }
+  .crypto-card {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 6px;
+    padding: 14px; display: flex; flex-direction: column; gap: 10px;
+  }
+  .crypto-card.wide { grid-column: 1 / -1; }
+  .crypto-card h4 { margin: 0 0 2px; font-size: 13px; color: var(--text); }
+  .crypto-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .crypto-row label { font-size: 12px; color: var(--muted); min-width: 52px; }
+  .crypto-row input[type=text], .crypto-row select { flex: 1; min-width: 90px; }
+  .crypto-row input[type=text].key-input { font-family: Consolas, monospace; font-size: 12px; }
+  .crypto-io {
+    width: 100%; min-height: 110px; resize: vertical; box-sizing: border-box;
+    font-family: Consolas, "Microsoft YaHei", monospace; font-size: 12px;
+    padding: 9px; border: 1px solid var(--border); border-radius: 5px;
+    background: #fff; color: var(--text); outline: none; line-height: 1.5;
+  }
+  .crypto-io:focus { border-color: var(--primary); }
+  .crypto-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .crypto-hint { color: var(--muted); font-size: 11px; }
+  .crypto-result-ok { color: var(--success); }
+  .crypto-result-bad { color: var(--danger); }
 </style>
 </head>
 <body>
@@ -237,6 +297,12 @@
         <div class="menu-item" data-act="save">保存 JSON</div>
       </div>
     </div>
+    <div class="menu" id="menuJson">
+      <div class="menu-label module-switch active" id="menuJsonLabel" data-ws="wsJson">JSON</div>
+    </div>
+    <div class="menu" id="menuCrypto">
+      <div class="menu-label module-switch" id="menuCryptoLabel" data-ws="wsCrypto">加密</div>
+    </div>
     <div class="menu" id="menuAbout">
       <div class="menu-label" id="menuAboutLabel">关于</div>
     </div>
@@ -244,14 +310,19 @@
   <span class="header-desc">格式化 · Key 排序 · 数组排序 · 压缩 · 树形预览</span>
 </header>
 
-<div class="toolbar">
-  <div class="group">
-    <button id="btnFormat" class="primary">格式化</button>
-    <button id="btnMinify">压缩</button>
-    <button id="btnSortKeys">Key 排序</button>
-    <button id="btnSortArray">数组排序</button>
-  </div>
+<div class="workspace active" id="wsJson">
+<div class="actionbar" id="actionJson">
+  <span class="actionbar-tag">JSON</span>
+  <button id="abFormat" class="primary" data-act="format">格式化</button>
+  <button id="abMinify" data-act="minify">压缩</button>
+  <button id="abSortKeys" data-act="sortkeys">Key 排序</button>
+  <button id="abSortArray" data-act="sortarray">数组排序</button>
   <div class="divider"></div>
+  <button id="btnCopy" class="ghost">复制 JSON</button>
+  <button id="btnClear" class="ghost">清空</button>
+</div>
+
+<div class="toolbar">
   <div class="group">
     <span class="hint">排序字段</span>
     <input type="text" id="sortKey" placeholder="id 或 user.name" title="支持嵌套路径，用点分隔">
@@ -265,11 +336,6 @@
     <select id="indent" title="缩进空格数">
       <option value="2">缩进 2</option><option value="4">缩进 4</option>
     </select>
-  </div>
-  <div class="divider"></div>
-  <div class="group">
-    <button id="btnCopy" class="ghost">复制 JSON</button>
-    <button id="btnClear" class="ghost">清空</button>
   </div>
 </div>
 
@@ -304,6 +370,199 @@
     </div>
   </section>
 </main>
+</div><!-- /wsJson -->
+
+<div class="workspace" id="wsCrypto">
+  <div class="crypto-wrap">
+    <!-- 项目预设：把常用算法与参数存成项目，一键切换 -->
+    <div class="preset-bar">
+      <span class="preset-title">项目预设</span>
+      <select id="presetSel"><option value="">— 未选择项目 —</option></select>
+      <button id="presetApply" class="ghost">应用</button>
+      <input type="text" id="presetName" placeholder="新项目名称">
+      <button id="presetSave" class="primary">保存当前参数</button>
+      <button id="presetDelete" class="ghost preset-danger" title="删除选中项目">删除</button>
+      <span id="presetMsg" class="preset-msg crypto-hint"></span>
+    </div>
+    <div class="crypto-tabs">
+      <button class="crypto-tab active" data-tab="tabDigest">摘要</button>
+      <button class="crypto-tab" data-tab="tabSymmetric">对称加密</button>
+      <button class="crypto-tab" data-tab="tabAsymmetric">非对称加密</button>
+    </div>
+
+    <!-- 摘要 -->
+    <div class="crypto-panel active" id="tabDigest">
+      <div class="crypto-grid">
+        <div class="crypto-card">
+          <h4>参数</h4>
+          <div class="crypto-row">
+            <label>算法</label>
+            <select id="dgAlgo">
+              <option value="md5">MD5</option>
+              <option value="sm3">SM3</option>
+            </select>
+          </div>
+          <div class="crypto-row">
+            <label>输入格式</label>
+            <select id="dgInFmt">
+              <option value="text">文本</option>
+              <option value="hex">Hex</option>
+              <option value="base64">Base64</option>
+            </select>
+            <label style="min-width:auto">输出</label>
+            <select id="dgOutFmt">
+              <option value="text">文本</option>
+              <option value="hex">Hex</option>
+              <option value="base64">Base64</option>
+            </select>
+          </div>
+          <div class="crypto-actions">
+            <button id="dgRun" class="primary">计算摘要</button>
+            <button id="dgCopy" class="ghost">复制结果</button>
+          </div>
+          <div id="dgMsg" class="crypto-hint"></div>
+        </div>
+        <div class="crypto-card">
+          <h4>输入</h4>
+          <textarea id="dgInput" class="crypto-io" spellcheck="false" placeholder="输入待摘要的内容…"></textarea>
+        </div>
+        <div class="crypto-card wide">
+          <h4>摘要结果</h4>
+          <textarea id="dgOutput" class="crypto-io" spellcheck="false" readonly></textarea>
+        </div>
+      </div>
+    </div>
+
+    <!-- 对称加密 -->
+    <div class="crypto-panel" id="tabSymmetric">
+      <div class="crypto-grid">
+        <div class="crypto-card">
+          <h4>参数</h4>
+          <div class="crypto-row">
+            <label>算法</label>
+            <select id="syAlgo">
+              <option value="aes">AES</option>
+              <option value="sm4">SM4</option>
+              <option value="des">DES</option>
+              <option value="3des">3DES</option>
+            </select>
+            <label style="min-width:auto">操作</label>
+            <select id="syOp">
+              <option value="encrypt">加密</option>
+              <option value="decrypt">解密</option>
+            </select>
+          </div>
+          <div class="crypto-row">
+            <label>模式</label>
+            <select id="syMode">
+              <option value="cbc">CBC</option>
+              <option value="ecb">ECB</option>
+            </select>
+            <label style="min-width:auto">输入</label>
+            <select id="syInFmt">
+              <option value="text">文本</option>
+              <option value="hex">Hex</option>
+              <option value="base64">Base64</option>
+            </select>
+            <label style="min-width:auto">输出</label>
+            <select id="syOutFmt">
+              <option value="text">文本</option>
+              <option value="hex">Hex</option>
+              <option value="base64">Base64</option>
+            </select>
+          </div>
+          <div class="crypto-row">
+            <label>密钥</label>
+            <input type="text" id="syKey" class="key-input" placeholder="16/24/32 字节密钥（Hex）">
+            <select id="syKeyFmt" title="密钥格式">
+              <option value="hex">Hex</option>
+              <option value="text">文本</option>
+              <option value="base64">Base64</option>
+            </select>
+            <select id="syKeyTrim" title="密钥超长时：严格校验 / 取前N位（兼容 Java DESede）">
+              <option value="strict">严格</option>
+              <option value="trim">超长取前N位</option>
+            </select>
+          </div>
+          <div class="crypto-row" id="syIvRow">
+            <label>IV</label>
+            <input type="text" id="syIv" class="key-input" placeholder="16 字节 IV（Hex），ECB 模式不需填">
+            <select id="syIvFmt" title="IV 格式">
+              <option value="hex">Hex</option>
+              <option value="text">文本</option>
+              <option value="base64">Base64</option>
+            </select>
+          </div>
+          <div class="crypto-actions">
+            <button id="syRun" class="primary">执行</button>
+            <button id="syRandomKey" class="ghost">随机密钥/IV</button>
+            <button id="syCopy" class="ghost">复制结果</button>
+          </div>
+          <div id="syMsg" class="crypto-hint">AES 密钥 16/24/32 字节，SM4 密钥 16 字节；均为 Hex 格式。PKCS#7 填充。</div>
+        </div>
+        <div class="crypto-card">
+          <h4>输入</h4>
+          <textarea id="syInput" class="crypto-io" spellcheck="false" placeholder="输入明文或密文…"></textarea>
+        </div>
+        <div class="crypto-card wide">
+          <h4>结果</h4>
+          <textarea id="syOutput" class="crypto-io" spellcheck="false" readonly></textarea>
+        </div>
+      </div>
+    </div>
+
+    <!-- 非对称加密 -->
+    <div class="crypto-panel" id="tabAsymmetric">
+      <div class="crypto-grid">
+        <div class="crypto-card">
+          <h4>算法与操作</h4>
+          <div class="crypto-row">
+            <label>算法</label>
+            <select id="asAlgo">
+              <option value="rsa">RSA</option>
+              <option value="sm2">SM2</option>
+            </select>
+            <label style="min-width:auto">操作</label>
+            <select id="asOp">
+              <option value="encrypt">公钥加密</option>
+              <option value="decrypt">私钥解密</option>
+              <option value="sign">私钥签名</option>
+              <option value="verify">公钥验签</option>
+            </select>
+          </div>
+          <div class="crypto-row" id="asBitsRow">
+            <label>密钥位数</label>
+            <select id="asBits">
+              <option value="1024">1024</option>
+              <option value="2048" selected>2048</option>
+            </select>
+            <button id="asGenKey" class="ghost">生成密钥对</button>
+          </div>
+          <div class="crypto-actions">
+            <button id="asRun" class="primary">执行</button>
+            <button id="asSwap" class="ghost">复制结果</button>
+          </div>
+          <div id="asMsg" class="crypto-hint"></div>
+        </div>
+        <div class="crypto-card">
+          <h4>密钥</h4>
+          <div class="crypto-row"><label>公钥</label></div>
+          <textarea id="asPub" class="crypto-io" spellcheck="false" placeholder="公钥（RSA 为 PEM，SM2 为 Hex）" style="min-height:80px"></textarea>
+          <div class="crypto-row"><label>私钥</label></div>
+          <textarea id="asPriv" class="crypto-io" spellcheck="false" placeholder="私钥（RSA 为 PEM，SM2 为 Hex）" style="min-height:80px"></textarea>
+        </div>
+        <div class="crypto-card">
+          <h4>输入 / 待签名消息</h4>
+          <textarea id="asInput" class="crypto-io" spellcheck="false" placeholder="输入明文、密文或待签名消息…"></textarea>
+        </div>
+        <div class="crypto-card">
+          <h4>输出 / 签名 / 待验签数据</h4>
+          <textarea id="asOutput" class="crypto-io" spellcheck="false" placeholder="结果，或验签时粘贴签名到这里…"></textarea>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
 
 <div class="ctx-menu" id="ctxMenu">
   <div class="item" data-action="key">复制 键名</div>
@@ -326,7 +585,7 @@
     </div>
     <div class="help-page">
       <h2>ZJsonTool</h2>
-      <div class="version">版本 v1.0.0</div>
+      <div class="version">版本 v1.10</div>
 
       <h3>作者</h3>
       <div class="kv"><span class="k">作者</span><span>ZJ</span></div>
@@ -353,7 +612,7 @@
 
 <footer>
   <span id="status">就绪</span>
-  <span>ZJsonTool v1.0.0 · Key 排序：字母 a→z 在前，数字 0→9 在后（自然排序，不区分大小写）</span>
+  <span>ZJsonTool v1.10 · Key 排序：字母 a→z 在前，数字 0→9 在后（自然排序，不区分大小写）</span>
 </footer>
 
 <script>
@@ -758,19 +1017,13 @@
   });
   input.addEventListener('scroll', renderInputHighlight);
 
-  $('btnFormat').onclick = async function () {
-    showResult(await call('format', text(), false, indentValue()));
-  };
-  $('btnSortKeys').onclick = async function () {
-    showResult(await call('format', text(), true, indentValue()));
-  };
-  $('btnSortArray').onclick = async function () {
+  async function doFormat() { showResult(await call('format', text(), false, indentValue())); }
+  async function doSortKeys() { showResult(await call('format', text(), true, indentValue())); }
+  async function doSortArray() {
     showResult(await call('sort_arrays', text(), $('sortKey').value,
       $('sortDir').value === 'desc', $('arrAlsoSort').checked, indentValue()));
-  };
-  $('btnMinify').onclick = async function () {
-    showResult(await call('minify', text(), false));
-  };
+  }
+  async function doMinify() { showResult(await call('minify', text(), false)); }
   async function openFile() {
     const r = await call('open_file');
     if (r && r.content !== undefined) {
@@ -820,22 +1073,51 @@
     setStatus('示例已载入', 'ok');
   }
 
-  // 头部菜单：文件（打开/示例/保存）、关于
+  // 头部菜单：文件（下拉）/ JSON、加密（模块切换）/ 关于（弹窗）
   function closeMenus() {
     $('menuFile').classList.remove('open');
   }
+  // 统一动作分发：文件菜单项与 JSON 常驻按钮条共用
+  function dispatchAct(act) {
+    if (act === 'open') openFile();
+    else if (act === 'sample') loadSample();
+    else if (act === 'save') saveJson();
+    else if (act === 'format') doFormat();
+    else if (act === 'minify') doMinify();
+    else if (act === 'sortkeys') doSortKeys();
+    else if (act === 'sortarray') doSortArray();
+  }
+  // 文件下拉菜单
   $('menuFileLabel').onclick = function (e) {
     e.stopPropagation();
-    $('menuFile').classList.toggle('open');
+    const wasOpen = $('menuFile').classList.contains('open');
+    closeMenus();
+    if (!wasOpen) $('menuFile').classList.add('open');
   };
   $('menuFile').querySelectorAll('.menu-item').forEach(function (item) {
-    item.onclick = function () {
+    item.onclick = function (e) {
+      e.stopPropagation();
       closeMenus();
-      const act = item.getAttribute('data-act');
-      if (act === 'open') openFile();
-      else if (act === 'sample') loadSample();
-      else if (act === 'save') saveJson();
+      dispatchAct(item.getAttribute('data-act'));
     };
+  });
+  // 模块切换：JSON / 加密
+  const moduleLabels = document.querySelectorAll('.module-switch');
+  function switchWorkspace(wsId, label) {
+    document.querySelectorAll('.workspace').forEach(function (w) { w.classList.remove('active'); });
+    $(wsId).classList.add('active');
+    moduleLabels.forEach(function (l) { l.classList.toggle('active', l === label); });
+    closeMenus();
+  }
+  moduleLabels.forEach(function (label) {
+    label.onclick = function (e) {
+      e.stopPropagation();
+      switchWorkspace(label.getAttribute('data-ws'), label);
+    };
+  });
+  // JSON 常驻按钮条：格式化/压缩/排序走统一分发
+  $('actionJson').querySelectorAll('[data-act]').forEach(function (btn) {
+    btn.onclick = function () { dispatchAct(btn.getAttribute('data-act')); };
   });
   $('menuAboutLabel').onclick = function (e) {
     e.stopPropagation();
@@ -846,12 +1128,288 @@
     if ($('menuFile').classList.contains('open') && !$('menuFile').contains(e.target)) closeMenus();
   });
 
+  // ---------------- 加密模块 ----------------
+  function cryptoMsg(id, text, ok) {
+    const el = $(id);
+    el.textContent = text || '';
+    el.className = 'crypto-hint' + (ok === true ? ' crypto-result-ok' : ok === false ? ' crypto-result-bad' : '');
+  }
+  async function cryptoCall(action, params, outId, msgId, fmtKey) {
+    const r = await call('crypto', action, params);
+    if (!r) return null;
+    if (msgId) cryptoMsg(msgId, '完成', true);
+    return r;
+  }
+  // Tab 切换
+  function activateCryptoTab(tabId) {
+    if (!tabId) return;
+    document.querySelectorAll('.crypto-tab').forEach(function (t) {
+      t.classList.toggle('active', t.getAttribute('data-tab') === tabId);
+    });
+    document.querySelectorAll('.crypto-panel').forEach(function (p) { p.classList.remove('active'); });
+    if ($(tabId)) $(tabId).classList.add('active');
+  }
+  function currentCryptoTab() {
+    const active = document.querySelector('.crypto-tab.active');
+    return active ? active.getAttribute('data-tab') : 'tabDigest';
+  }
+  document.querySelectorAll('.crypto-tab').forEach(function (tab) {
+    tab.onclick = function () { activateCryptoTab(tab.getAttribute('data-tab')); };
+  });
+
+  // 摘要
+  $('dgRun').onclick = async function () {
+    const r = await call('crypto', 'digest', {
+      algo: $('dgAlgo').value, text: $('dgInput').value,
+      in_fmt: $('dgInFmt').value, out_fmt: $('dgOutFmt').value,
+    });
+    if (!r) return;
+    $('dgOutput').value = r.result;
+    cryptoMsg('dgMsg', '摘要已计算', true);
+  };
+  $('dgCopy').onclick = async function () {
+    if (!$('dgOutput').value) { cryptoMsg('dgMsg', '没有可复制的结果', false); return; }
+    await copyText($('dgOutput').value);
+    cryptoMsg('dgMsg', '已复制', true);
+  };
+
+  // 对称加密
+  // 各算法：密钥长度（字节，0 表示多值可选）、IV 长度（字节）
+  const SY_SPECS = {
+    aes:  { key: [16, 24, 32], iv: 16, hint: 'AES 密钥 16/24/32 字节' },
+    sm4:  { key: [16],         iv: 16, hint: 'SM4 密钥 16 字节' },
+    des:  { key: [8],          iv: 8,  hint: 'DES 密钥 8 字节' },
+    '3des':{ key: [16, 24],    iv: 8,  hint: '3DES 密钥 16/24 字节' },
+  };
+  function syModeChanged() {
+    $('syIvRow').style.display = $('syMode').value === 'cbc' ? '' : 'none';
+  }
+  const FMT_LABEL = { hex: 'Hex', text: '文本', base64: 'Base64' };
+  function syAlgoChanged() {
+    const spec = SY_SPECS[$('syAlgo').value] || SY_SPECS.aes;
+    const kf = FMT_LABEL[$('syKeyFmt').value] || 'Hex';
+    const vf = FMT_LABEL[$('syIvFmt').value] || 'Hex';
+    $('syKey').placeholder = spec.key.join('/') + ' 字节密钥（' + kf + '）';
+    $('syIv').placeholder = spec.iv + ' 字节 IV（' + vf + '），ECB 模式不需填';
+    $('syMsg').textContent = spec.hint + '，IV ' + spec.iv + ' 字节（CBC）；密钥/IV 格式见右侧下拉，超长密钥可切「超长取前N位」兼容 Java DESede。PKCS#7 填充。';
+    $('syMsg').className = 'crypto-hint';
+  }
+  $('syMode').onchange = syModeChanged;
+  $('syAlgo').onchange = syAlgoChanged;
+  $('syKeyFmt').onchange = syAlgoChanged;
+  $('syIvFmt').onchange = syAlgoChanged;
+  syModeChanged();
+  syAlgoChanged();
+  $('syRun').onclick = async function () {
+    const r = await call('crypto', 'symmetric', {
+      op: $('syOp').value, algo: $('syAlgo').value, text: $('syInput').value,
+      key: $('syKey').value.trim(), iv: $('syIv').value.trim(), mode: $('syMode').value,
+      in_fmt: $('syInFmt').value, out_fmt: $('syOutFmt').value,
+      key_fmt: $('syKeyFmt').value, iv_fmt: $('syIvFmt').value,
+      key_trim: $('syKeyTrim').value === 'trim',
+    });
+    if (!r) return;
+    $('syOutput').value = r.result;
+    cryptoMsg('syMsg', ($('syOp').value === 'encrypt' ? '加密' : '解密') + '完成', true);
+  };
+  $('syRandomKey').onclick = function () {
+    function randHex(bytes) {
+      const a = new Uint8Array(bytes);
+      (window.crypto || window.msCrypto).getRandomValues(a);
+      return Array.from(a).map(function (b) { return ('0' + b.toString(16)).slice(-2); }).join('');
+    }
+    const spec = SY_SPECS[$('syAlgo').value] || SY_SPECS.aes;
+    const keyLen = spec.key[spec.key.length - 1];  // 取最长合法长度
+    $('syKey').value = randHex(keyLen);
+    $('syIv').value = randHex(spec.iv);
+    cryptoMsg('syMsg', '已生成随机密钥与 IV', true);
+  };
+  $('syCopy').onclick = async function () {
+    if (!$('syOutput').value) { cryptoMsg('syMsg', '没有可复制的结果', false); return; }
+    await copyText($('syOutput').value);
+    cryptoMsg('syMsg', '已复制', true);
+  };
+
+  // 非对称加密
+  function asAlgoChanged() {
+    const isRsa = $('asAlgo').value === 'rsa';
+    $('asBitsRow').style.display = isRsa ? '' : 'none';
+    $('asPub').placeholder = isRsa ? 'RSA 公钥（PEM，-----BEGIN PUBLIC KEY-----）' : 'SM2 公钥（Hex，128 字符）';
+    $('asPriv').placeholder = isRsa ? 'RSA 私钥（PEM，-----BEGIN PRIVATE KEY-----）' : 'SM2 私钥（Hex，32 字节）';
+  }
+  $('asAlgo').onchange = asAlgoChanged;
+  asAlgoChanged();
+  $('asGenKey').onclick = async function () {
+    const action = $('asAlgo').value === 'rsa' ? 'rsa_keygen' : 'sm2_keygen';
+    const params = action === 'rsa_keygen' ? { bits: parseInt($('asBits').value, 10) } : {};
+    const r = await call('crypto', action, params);
+    if (!r) return;
+    $('asPub').value = r.public;
+    $('asPriv').value = r.private;
+    cryptoMsg('asMsg', '密钥对已生成', true);
+  };
+  $('asRun').onclick = async function () {
+    const algo = $('asAlgo').value;
+    const op = $('asOp').value;
+    const pub = $('asPub').value.trim();
+    const priv = $('asPriv').value.trim();
+    const text = $('asInput').value;
+    let action, params;
+    if (algo === 'rsa') {
+      if (op === 'encrypt' || op === 'decrypt') {
+        action = 'rsa_crypt';
+        params = { op: op, text: text, key: op === 'encrypt' ? pub : priv,
+                   in_fmt: op === 'encrypt' ? 'text' : 'hex', out_fmt: 'hex' };
+      } else if (op === 'sign') {
+        action = 'rsa_sign'; params = { text: text, priv: priv };
+      } else {
+        action = 'rsa_verify'; params = { text: text, sig: $('asOutput').value.trim(), pub: pub };
+      }
+    } else { // sm2
+      if (op === 'encrypt' || op === 'decrypt') {
+        action = 'sm2_crypt';
+        params = { op: op, text: text, key: priv, pub: pub,
+                   in_fmt: op === 'encrypt' ? 'text' : 'hex', out_fmt: 'hex' };
+      } else if (op === 'sign') {
+        action = 'sm2_sign'; params = { text: text, priv: priv, pub: pub };
+      } else {
+        action = 'sm2_verify'; params = { text: text, sig: $('asOutput').value.trim(), pub: pub };
+      }
+    }
+    const r = await call('crypto', action, params);
+    if (!r) return;
+    if (action.indexOf('verify') >= 0) {
+      cryptoMsg('asMsg', r.verified ? '验签通过 ✓' : '验签失败 ✗', r.verified);
+    } else {
+      $('asOutput').value = r.result;
+      cryptoMsg('asMsg', '执行完成', true);
+    }
+  };
+  $('asSwap').onclick = async function () {
+    if (!$('asOutput').value) { cryptoMsg('asMsg', '没有可复制的结果', false); return; }
+    await copyText($('asOutput').value);
+    cryptoMsg('asMsg', '已复制结果', true);
+  };
+
+  // ---------------- 项目预设 ----------------
+  // 保存的是「算法与参数」（含密钥/IV），不保存输入与输出文本。
+  const PRESET_FIELDS = [
+    'dgAlgo', 'dgInFmt', 'dgOutFmt',
+    'syAlgo', 'syOp', 'syMode', 'syInFmt', 'syOutFmt', 'syKeyFmt', 'syIvFmt', 'syKeyTrim', 'syKey', 'syIv',
+    'asAlgo', 'asOp', 'asBits', 'asPub', 'asPriv',
+  ];
+  let presetList = [];
+
+  function presetMsg(text, ok) {
+    const el = $('presetMsg');
+    el.textContent = text || '';
+    el.className = 'preset-msg crypto-hint' + (ok === true ? ' crypto-result-ok' : ok === false ? ' crypto-result-bad' : '');
+  }
+  function collectPresetConfig() {
+    const cfg = {};
+    PRESET_FIELDS.forEach(function (id) { cfg[id] = $(id).value; });
+    cfg._tab = currentCryptoTab();  // 记住保存时所在的加密页签
+    return cfg;
+  }
+  function applyPresetConfig(cfg) {
+    PRESET_FIELDS.forEach(function (id) {
+      if (Object.prototype.hasOwnProperty.call(cfg, id)) $(id).value = cfg[id];
+    });
+    syModeChanged();
+    syAlgoChanged();
+    asAlgoChanged();
+    // 跳回保存时所在的页签；旧预设没有 _tab 时按「非默认参数」推断
+    let tab = cfg._tab;
+    if (!tab) {
+      const syTouched = !!(cfg.syKey || cfg.syIv) ||
+        (cfg.syAlgo && cfg.syAlgo !== 'aes') ||
+        (cfg.syOp && cfg.syOp !== 'encrypt') ||
+        (cfg.syMode && cfg.syMode !== 'cbc') ||
+        (cfg.syOutFmt && cfg.syOutFmt !== 'hex');
+      const asTouched = !!(cfg.asPub || cfg.asPriv) ||
+        (cfg.asAlgo && cfg.asAlgo !== 'rsa') ||
+        (cfg.asOp && cfg.asOp !== 'encrypt');
+      if (syTouched) tab = 'tabSymmetric';
+      else if (asTouched) tab = 'tabAsymmetric';
+      else tab = 'tabDigest';
+    }
+    activateCryptoTab(tab);
+  }
+  function renderPresetOptions(keepName) {
+    const sel = $('presetSel');
+    const prev = keepName || sel.value;
+    sel.innerHTML = '<option value="">— 未选择项目 —</option>';
+    presetList.forEach(function (p) {
+      const opt = document.createElement('option');
+      opt.value = p.name;
+      opt.textContent = p.name;
+      sel.appendChild(opt);
+    });
+    if (prev && presetList.some(function (p) { return p.name === prev; })) sel.value = prev;
+  }
+  async function loadPresets() {
+    const r = await call('config', 'load');
+    if (!r) return;
+    presetList = Array.isArray(r.presets) ? r.presets : [];
+    renderPresetOptions();
+    if (!presetList.length) presetMsg('暂无项目预设，填写名称后点「保存当前参数」', null);
+  }
+  async function savePreset() {
+    let name = $('presetName').value.trim() || $('presetSel').value;
+    if (!name) { presetMsg('请填写项目名称', false); return; }
+    const cfg = collectPresetConfig();
+    const exist = presetList.findIndex(function (p) { return p.name === name; });
+    const item = { name: name, config: cfg, updated: new Date().toLocaleString('zh-CN') };
+    if (exist >= 0) presetList[exist] = item; else presetList.push(item);
+    const r = await call('config', 'save', { presets: presetList });
+    if (!r) return;
+    $('presetName').value = '';
+    renderPresetOptions(name);
+    presetMsg((exist >= 0 ? '已更新项目「' : '已保存项目「') + name + '」', true);
+  }
+  $('presetSave').onclick = savePreset;
+  $('presetApply').onclick = function () {
+    const name = $('presetSel').value;
+    if (!name) { presetMsg('请先选择项目', false); return; }
+    const item = presetList.find(function (p) { return p.name === name; });
+    if (!item || !item.config) { presetMsg('该项目没有已保存的参数', false); return; }
+    applyPresetConfig(item.config);
+    presetMsg('已应用项目「' + name + '」的参数', true);
+  };
+  $('presetSel').onchange = function () { $('presetName').value = ''; presetMsg('', null); };
+  let deleteArmed = false;
+  let deleteTimer = null;
+  $('presetDelete').onclick = async function () {
+    const name = $('presetSel').value;
+    if (!name) { presetMsg('请先选择要删除的项目', false); return; }
+    if (!deleteArmed) {
+      deleteArmed = true;
+      $('presetDelete').textContent = '再点一次确认';
+      presetMsg('再点一次「删除」确认删除「' + name + '」', false);
+      clearTimeout(deleteTimer);
+      deleteTimer = setTimeout(function () {
+        deleteArmed = false;
+        $('presetDelete').textContent = '删除';
+      }, 4000);
+      return;
+    }
+    clearTimeout(deleteTimer);
+    deleteArmed = false;
+    $('presetDelete').textContent = '删除';
+    presetList = presetList.filter(function (p) { return p.name !== name; });
+    const r = await call('config', 'save', { presets: presetList });
+    if (!r) return;
+    renderPresetOptions();
+    presetMsg('已删除项目「' + name + '」', true);
+  };
+
   // 初始化：渲染一次编辑区高亮层
   renderInputHighlight();
 
   window.addEventListener('pywebviewready', function () {
     $('loading').style.display = 'none';
     setStatus('就绪');
+    loadPresets();
   });
   /* DEBUG_PROBE_BEGIN */
   // 探针不依赖 pywebviewready 事件：页面脚本一跑起来就定时尝试回报后端。
