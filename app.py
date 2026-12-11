@@ -238,7 +238,7 @@ def main():
     diag('=== 启动 begin ===')
     diag('exe=%s' % sys.executable)
     diag('WebView2 注册表状态: ' + '; '.join(webview2_status()))
-    diag('渲染运行时: 系统 WebView2（软件渲染）')
+    diag('渲染运行时: 系统 WebView2（GPU / 系统默认渲染）')
     api = Api()
     if EMBEDDED_HTML == '__HTML_PLACEHOLDER__':
         raise RuntimeError('HTML 未内嵌，请先运行注入脚本')
@@ -252,7 +252,7 @@ def main():
         text_select=True,
     )
     api._window = window
-    diag('窗口已创建，进入 webview.start()（软件渲染模式）')
+    diag('窗口已创建，进入 webview.start()')
     try:
         webview.start()
     except Exception:
