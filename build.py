@@ -5,7 +5,8 @@
     python build.py release   # 正式版（默认），输出 ZJsonTool.exe，无日志
     python build.py debug     # 调试版，输出 ZJsonTool-debug.exe，带诊断日志
 
-两版都包含 Runtime 100 兼容修复；区别仅在诊断探针与日志。
+正式版不改动 pywebview 源码；调试版仅额外注入加载链路日志探针。
+两版均要求 WebView2 Runtime >= 105（见 README）。
 """
 import glob
 import importlib.util
@@ -65,39 +66,14 @@ with open(APP, 'w', encoding='utf-8') as f:
     f.write(source)
 print('HTML 已注入 app.py（%d 字符）' % len(html))
 
-# --- WebView2 兼容补丁（两版通用）---
+# --- 仅 debug 版：注入 WebView2 加载链路探针（不改变渲染行为）---
 EDGE = importlib.util.find_spec('webview.platforms.edgechromium').origin
-OLD = "props.AdditionalBrowserArguments = '--disable-features=ElasticOverscroll'"
-NEW = (
-    "props.AdditionalBrowserArguments = "
-    "'--disable-features=ElasticOverscroll,CalculateNativeWinOcclusion "
-    "--disable-gpu --disable-gpu-compositing "
-    "--use-angle=swiftshader --enable-unsafe-swiftshader'"
-)
-with open(EDGE, 'r', encoding='utf-8') as f:
-    edge_original = f.read()
-patched_edge = edge_original
-
-# 兼容老 Runtime(<105)：不设置 UserDataFolder/InPrivate，避免调用 Environment10
-OLD_UD = ("        props.UserDataFolder = cache_dir\n"
-          "        self.user_data_folder = props.UserDataFolder\n"
-          "        props.set_IsInPrivateModeEnabled(_state['private_mode'])\n")
-NEW_UD = ("        # 兼容老 Runtime：跳过 UserDataFolder/InPrivate，避免使用 Environment10 接口\n"
-          "        self.user_data_folder = None\n")
-if OLD_UD in patched_edge:
-    patched_edge = patched_edge.replace(OLD_UD, NEW_UD, 1)
-    print('已移除 UserDataFolder/InPrivate 设置（兼容 Runtime 100）')
-else:
-    print('警告：未找到 UserDataFolder 注入点')
-
-if OLD in patched_edge:
-    patched_edge = patched_edge.replace(OLD, NEW, 1)
-    print('已启用无 GPU 兼容渲染参数（SwiftShader）')
-else:
-    print('警告：未找到渲染参数注入点')
-
-# --- 仅 debug 版：注入 WebView2 加载链路探针 ---
+edge_original = None
 if IS_DEBUG:
+    with open(EDGE, 'r', encoding='utf-8') as f:
+        edge_original = f.read()
+    patched_edge = edge_original
+
     ZLOG_DEF = '''
 def _zlog(msg):
     try:
@@ -122,7 +98,8 @@ def _zlog(msg):
         ("    def load_html(self, content, _):\n        self.html = content\n        self.ishtml = True\n",
          "    def load_html(self, content, _):\n"
          "        _zlog('load_html 调用, 内容长度=%d' % (len(content) if content else 0))\n"
-         "        self.html = content\n        self.ishtml = True\n"),
+         "        self.html = content\n"
+         "        self.ishtml = True\n"),
         ("        if self.webview.CoreWebView2:\n            self.webview.CoreWebView2.NavigateToString(self.html)\n        else:\n            self.webview.EnsureCoreWebView2Async(None)\n",
          "        if self.webview.CoreWebView2:\n"
          "            _zlog('执行 NavigateToString, CoreWebView2 已就绪')\n"
@@ -149,11 +126,11 @@ def _zlog(msg):
             print('警告：未找到探针注入点: %s' % old.split('\n')[0].strip())
     print('debug 版：已注入 %d/%d 个加载链路探针' % (ok, len(probes)))
 
-with open(EDGE, 'w', encoding='utf-8') as f:
-    f.write(patched_edge)
-# 删除旧 pyc，确保 PyInstaller 读取改写后的源码
-for pyc in glob.glob(os.path.join(os.path.dirname(EDGE), '__pycache__', 'edgechromium*.pyc')):
-    os.remove(pyc)
+    with open(EDGE, 'w', encoding='utf-8') as f:
+        f.write(patched_edge)
+    # 删除旧 pyc，确保 PyInstaller 读取改写后的源码
+    for pyc in glob.glob(os.path.join(os.path.dirname(EDGE), '__pycache__', 'edgechromium*.pyc')):
+        os.remove(pyc)
 
 try:
     subprocess.run(
@@ -162,13 +139,14 @@ try:
         cwd=ROOT, check=True,
     )
 finally:
-    # 无论成功与否都恢复 site-packages 与源码开关（保持仓库源码为 debug 形态）
-    with open(EDGE, 'w', encoding='utf-8') as f:
-        f.write(edge_original)
+    if edge_original is not None:
+        with open(EDGE, 'w', encoding='utf-8') as f:
+            f.write(edge_original)
+        print('已恢复 pywebview 原始模块')
     source, _ = re.subn(r'^DEBUG_BUILD = .*$', 'DEBUG_BUILD = True', source, count=1, flags=re.MULTILINE)
     with open(APP, 'w', encoding='utf-8') as f:
         f.write(source)
-    print('已恢复 pywebview 原始模块与源码开关')
+    print('已恢复源码开关')
 
 shutil.copyfile(EXE, TARGET)
 print('[%s] 已更新：%s' % (MODE, TARGET))
