@@ -1,8 +1,65 @@
 # -*- coding: utf-8 -*-
 """JSON Tool - 格式化 / Key 排序 / 数组排序 / 压缩"""
 import json
+import os
 import re
+import sys
+import traceback
 import webview
+from datetime import datetime
+
+# 诊断日志：--windowed 没有控制台，远程机器上只能靠日志文件排障。
+def _log_file():
+    try:
+        base = os.path.dirname(os.path.abspath(sys.executable))
+        path = os.path.join(base, 'ZJsonTool-debug.log')
+        with open(path, 'a', encoding='utf-8'):
+            pass
+        return path
+    except Exception:
+        import tempfile
+        return os.path.join(tempfile.gettempdir(), 'ZJsonTool-debug.log')
+
+
+LOG_FILE = _log_file()
+
+
+def diag(msg):
+    try:
+        with open(LOG_FILE, 'a', encoding='utf-8') as f:
+            f.write('[%s] %s\n' % (datetime.now().strftime('%Y-%m-%d %H:%M:%S'), msg))
+    except Exception:
+        pass
+
+
+def webview2_status():
+    """从注册表读取 WebView2 Runtime 版本，用于诊断白屏。"""
+    try:
+        import winreg
+    except ImportError:
+        return ['winreg 不可用']
+    guid = '{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}'
+    roots = [(winreg.HKEY_LOCAL_MACHINE, 'HKLM'), (winreg.HKEY_CURRENT_USER, 'HKCU')]
+    subs = [r'SOFTWARE\Microsoft\EdgeUpdate\Clients\%s' % guid,
+            r'SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\%s' % guid]
+    found = []
+    for root, label in roots:
+        for sub in subs:
+            try:
+                key = winreg.OpenKey(root, sub)
+                ver, _ = winreg.QueryValueEx(key, 'pv')
+                found.append('%s\\EdgeUpdate\\Clients -> %s' % (label, ver))
+            except Exception:
+                pass
+    # 注册表里有版本不代表运行时文件完整，再确认可执行文件是否真的存在
+    import glob
+    files = []
+    for base in (r'C:\Program Files (x86)\Microsoft\EdgeWebView\Application',
+                 r'C:\Program Files\Microsoft\EdgeWebView\Application'):
+        files.extend(glob.glob(os.path.join(base, '*', 'msedgewebview2.exe')))
+    found.append('运行时文件: ' + (', '.join(files[:2]) if files else '未找到 msedgewebview2.exe'))
+    return found or ['未找到 WebView2 Runtime 注册表项']
+
 
 # 构建时由脚本把 web/index.html 的内容替换进来，
 # 避免运行时从 PyInstaller 临时目录读取文件（可能遇到权限/占用问题）。
@@ -166,6 +223,9 @@ class Api:
 
 
 def main():
+    diag('=== 启动 begin ===')
+    diag('exe=%s' % sys.executable)
+    diag('WebView2 注册表状态: ' + '; '.join(webview2_status()))
     api = Api()
     if EMBEDDED_HTML == '__HTML_PLACEHOLDER__':
         raise RuntimeError('HTML 未内嵌，请先运行注入脚本')
@@ -179,8 +239,18 @@ def main():
         text_select=True,
     )
     api._window = window
-    webview.start()
+    diag('窗口已创建，进入 webview.start()（软件渲染模式）')
+    try:
+        webview.start()
+    except Exception:
+        diag('webview.start 异常:\n' + traceback.format_exc())
+        raise
+    diag('=== 正常退出 ===')
 
 
 if __name__ == '__main__':
-    main()
+    try:
+        main()
+    except Exception:
+        diag('main 致命异常:\n' + traceback.format_exc())
+        raise
