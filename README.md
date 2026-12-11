@@ -20,7 +20,34 @@
 
 ## 下载
 
-可直接从 [Releases](../../releases) 下载 `ZJsonTool.exe`，双击运行，无需安装 Python。
+从 [Releases](../../releases) 下载，双击运行，**无需安装 Python**。提供两个版本：
+
+| 版本 | 文件名 | 用途 |
+|------|--------|------|
+| 正式版 | `ZJsonTool.exe` | 日常使用，不写任何日志 |
+| 调试版 | `ZJsonTool-debug.exe` | 界面异常（如白屏）时排查用，会在 exe 同目录生成 `ZJsonTool-debug.log` |
+
+两个版本功能完全一致，唯一区别是调试版会记录启动与渲染过程到日志文件。正常情况下请用正式版；遇到白屏等界面问题时改用调试版，把生成的日志发给作者即可定位。
+
+## 运行环境依赖（必读）
+
+- **操作系统**：Windows 10 / Windows 11（x64）。
+- **Microsoft Edge WebView2 Runtime（必需）**：程序用它渲染界面。
+  - 绝大多数 Windows 10/11 已随系统或 Edge 浏览器自带，无需单独安装。
+  - 若打开后**白屏/无界面**，多半是 WebView2 Runtime 缺失或损坏。到微软官网下载 **WebView2 Runtime（Evergreen Standalone，x64）** 安装：
+    https://developer.microsoft.com/microsoft-edge/webview2/
+  - 已兼容较老版本（含 100.0.1185.x）。若安装程序提示"已为系统安装"，说明系统已有运行时，白屏通常与它有关——可先到「设置 → 应用 → 已安装的应用」卸载旧的 WebView2 Runtime，再重新运行安装包。
+  - 已内置软件渲染回退，可在无独立显卡的云桌面 / 虚拟机 / 远程桌面环境下运行。
+- **无需联网**：所有 JSON 处理均在本地完成。
+- **无需管理员权限**：双击即可运行。
+
+### 白屏排查步骤
+
+1. 改用 `ZJsonTool-debug.exe` 运行。
+2. 查看 exe 同目录的 `ZJsonTool-debug.log`：
+   - 若出现 `WebView2 初始化失败: ... ICoreWebView2Environment10 ...`，说明运行时版本过旧，按上面步骤升级 WebView2 Runtime。
+   - 若卡在 `load_html` 或 `导航完成` 之前，把整份日志发给作者。
+3. 日志只会写在 exe 所在目录，不上传、不包含 JSON 内容。
 
 ## 从源码构建
 
@@ -33,10 +60,11 @@ pip install pywebview pyinstaller
 构建脚本会把 `web/index.html` 注入 `app.py` 的 `EMBEDDED_HTML` 常量（避免运行时读取临时目录文件），再用 PyInstaller 打包，并把生成的 exe 复制到上级目录：
 
 ```bash
-python build.py
+python build.py release   # 正式版 -> ZJsonTool.exe
+python build.py debug     # 调试版 -> ZJsonTool-debug.exe
 ```
 
-产物：`dist/ZJsonTool.exe`，同时覆盖到上级目录的 `ZJsonTool.exe`。
+产物在 `dist/`，并分别复制到上级目录。两版都包含 Runtime 100 兼容修复；调试版额外写入诊断日志。
 
 > 图标 `app.ico` 为蓝底圆角 + `{Z}` 字样，由 Pillow 生成，已随源码提供，无需重新生成。
 
