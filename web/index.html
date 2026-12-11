@@ -1,0 +1,859 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ZJsonTool</title>
+<style>
+  :root {
+    --bg: #f5f6f8; --panel: #ffffff; --border: #dcdfe6;
+    --text: #1f2329; --muted: #8a9099;
+    --primary: #2f6fed; --primary-hover: #245cd0;
+    --danger: #d92b2b; --success: #1a9b57;
+    --code-bg: #fafbfc;
+    --key: #8b5cf6; --string: #0a8a5f; --number: #b5510a;
+    --boolean: #0b6bb5; --null: #8a9099;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    font-family: "Microsoft YaHei", "Segoe UI", sans-serif;
+    background: var(--bg); color: var(--text);
+    display: flex; flex-direction: column; overflow: hidden; font-size: 13px;
+  }
+  header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 10px 16px; background: var(--panel);
+    border-bottom: 1px solid var(--border); flex: none;
+  }
+  .menubar { display: flex; align-items: stretch; gap: 2px; }
+  .header-desc { color: var(--muted); font-size: 12px; }
+  .menu { position: relative; }
+  .menu-label {
+    font-size: 13px; padding: 6px 14px; border-radius: 4px;
+    cursor: pointer; user-select: none; color: var(--text);
+  }
+  .menu-label:hover, .menu.open > .menu-label { background: #eef3ff; color: var(--primary); }
+  .menu-dropdown {
+    display: none; position: absolute; top: 100%; left: 0; z-index: 80;
+    min-width: 170px; background: #fff; border: 1px solid var(--border);
+    border-radius: 5px; box-shadow: 0 6px 20px rgba(0,0,0,.16); padding: 4px 0;
+  }
+  .menu.open > .menu-dropdown { display: block; }
+  .menu-dropdown .menu-item { padding: 7px 14px; cursor: pointer; white-space: nowrap; font-size: 12px; }
+  .menu-dropdown .menu-item:hover { background: var(--primary); color: #fff; }
+  .menu-dropdown .sep { height: 1px; background: var(--border); margin: 4px 0; }
+
+  .toolbar {
+    background: var(--panel); border-bottom: 1px solid var(--border);
+    padding: 10px 16px; display: flex; flex-wrap: wrap;
+    align-items: center; gap: 8px 14px; flex: none;
+  }
+  .group { display: flex; align-items: center; gap: 6px; }
+  .divider { width: 1px; height: 24px; background: var(--border); margin: 0 2px; }
+  button {
+    font-family: inherit; font-size: 13px; padding: 7px 13px;
+    border: 1px solid var(--border); border-radius: 5px;
+    background: #fff; color: var(--text); cursor: pointer;
+    transition: .12s; white-space: nowrap;
+  }
+  button:hover { border-color: var(--primary); color: var(--primary); }
+  button:active { transform: translateY(1px); }
+  button.primary { background: var(--primary); border-color: var(--primary); color: #fff; }
+  button.primary:hover { background: var(--primary-hover); border-color: var(--primary-hover); color: #fff; }
+  button.ghost { background: transparent; }
+  input[type=text], select {
+    font-family: inherit; font-size: 13px; padding: 6px 9px;
+    border: 1px solid var(--border); border-radius: 5px;
+    background: #fff; color: var(--text); outline: none;
+  }
+  input[type=text]:focus, select:focus { border-color: var(--primary); }
+  input[type=text] { width: 150px; }
+  label { color: #4e5969; cursor: pointer; user-select: none; }
+  input[type=checkbox] { accent-color: var(--primary); cursor: pointer; vertical-align: -1px; margin-right: 3px; }
+  .hint { color: var(--muted); font-size: 11px; }
+
+  main { flex: 1; display: flex; gap: 12px; padding: 12px 16px; min-height: 0; }
+  .pane {
+    flex: 1; min-width: 0; display: flex; flex-direction: column;
+    background: var(--panel); border: 1px solid var(--border);
+    border-radius: 7px; overflow: hidden;
+  }
+  .pane-head {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 8px 12px; background: #fbfcfd;
+    border-bottom: 1px solid var(--border);
+    font-weight: 600; font-size: 12px; color: #4e5969; flex: none;
+  }
+  .pane-head .meta { font-weight: 400; color: var(--muted); }
+
+  .view { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+  /* 代码编辑区：高亮层在下、可编辑 textarea 在上，排版参数必须完全一致 */
+  .code-stack { position: relative; flex: 1; min-height: 0; }
+  .code-layer {
+    position: absolute; inset: 0; overflow: hidden; pointer-events: none;
+    background: var(--code-bg); z-index: 0;
+  }
+  .code-inner {
+    box-sizing: border-box; width: max-content; min-width: 100%;
+    padding: 12px 14px;
+    font-family: Consolas, "Cascadia Mono", "Courier New", monospace;
+    font-size: 13px; line-height: 1.6; tab-size: 2;
+    white-space: pre; word-wrap: normal; color: var(--text);
+  }
+  .code-inner mark { background: #ffe08a; color: inherit; border-radius: 2px; }
+  .code-inner mark.current { background: #ff9f43; }
+  .code-inner .key { color: var(--key); }
+  .code-inner .string { color: var(--string); }
+  .code-inner .number { color: var(--number); }
+  .code-inner .boolean { color: var(--boolean); }
+  .code-inner .null { color: var(--muted); }
+  textarea.code-input {
+    position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%;
+    margin: 0; padding: 12px 14px; border: 0; outline: none;
+    resize: none; background: transparent; color: transparent; -webkit-text-fill-color: transparent;
+    caret-color: var(--text);
+    font-family: Consolas, "Cascadia Mono", "Courier New", monospace;
+    font-size: 13px; line-height: 1.6; tab-size: 2;
+    overflow: auto; white-space: pre; word-wrap: normal;
+  }
+  textarea.code-input::placeholder { color: #b6bcc4; -webkit-text-fill-color: #b6bcc4; }
+  textarea.code-input::selection { background: rgba(47, 111, 237, .28); }
+  .empty { color: var(--muted); font-family: inherit; }
+
+  .tree-toolbar {
+    display: flex; align-items: center; gap: 6px;
+    padding: 7px 10px; border-bottom: 1px solid var(--border); background: #fff; flex: none;
+  }
+  .tree-toolbar button { padding: 4px 10px; font-size: 12px; }
+  .tree-toolbar input { width: 170px; font-size: 12px; padding: 4px 8px; }
+  .tree-toolbar .tip { color: var(--muted); font-size: 11px; margin-left: auto; white-space: nowrap; }
+  .find-bar {
+    display: flex; align-items: center; gap: 5px;
+    padding: 7px 10px; border-bottom: 1px solid var(--border); background: #fff; flex: none;
+  }
+  .find-bar input { width: 180px; font-size: 12px; padding: 4px 8px; }
+  .find-bar .tip { color: var(--muted); font-size: 11px; margin-left: auto; white-space: nowrap; }
+  .find-count { color: var(--muted); font-size: 11px; min-width: 38px; text-align: center; }
+  .find-btn { padding: 4px 9px !important; font-size: 12px !important; }
+  .goto-match { outline: 2px solid var(--primary); outline-offset: -2px; background: #fff3b0 !important; }
+  #tree {
+    flex: 1; overflow: auto; padding: 6px 0; background: var(--code-bg);
+    font-family: Consolas, "Cascadia Mono", "Courier New", monospace; font-size: 13px;
+  }
+  .tree-row {
+    display: flex; align-items: center; gap: 4px;
+    padding: 2px 10px; white-space: nowrap; min-height: 20px;
+  }
+  .tree-row:hover { background: #eef4ff; }
+  .tree-row.container { cursor: pointer; }
+  .tree-row.match { background: #fff3b0; }
+  .tree-toggle {
+    display: inline-block; width: 14px; flex: none; text-align: center;
+    color: #6b7280; cursor: pointer; user-select: none;
+  }
+  .tree-toggle.leaf { color: #c8cdd4; cursor: default; }
+  .tree-key { color: var(--key); }
+  .tree-type { color: var(--muted); font-style: italic; }
+  .tree-value.string { color: var(--string); }
+  .tree-value.number { color: var(--number); }
+  .tree-value.boolean { color: var(--boolean); }
+  .tree-value.null { color: var(--null); }
+  .tree-error { color: var(--danger); padding: 12px 14px; white-space: pre-wrap; }
+
+  .ctx-menu {
+    position: fixed; display: none; z-index: 1000; min-width: 156px;
+    background: #fff; border: 1px solid var(--border); border-radius: 5px;
+    box-shadow: 0 6px 20px rgba(0,0,0,.16); padding: 4px 0; font-size: 12px;
+  }
+  .ctx-menu .item { padding: 5px 14px; cursor: pointer; white-space: nowrap; }
+  .ctx-menu .item:hover { background: var(--primary); color: #fff; }
+  .ctx-menu .sep { height: 1px; background: var(--border); margin: 4px 0; }
+
+  footer {
+    flex: none; padding: 7px 16px; background: var(--panel);
+    border-top: 1px solid var(--border); color: var(--muted);
+    display: flex; justify-content: space-between; gap: 16px; font-size: 12px;
+  }
+  /* 关于弹窗 */
+  .modal-backdrop {
+    display: none; position: fixed; inset: 0; z-index: 2000;
+    background: rgba(15, 23, 42, .45);
+    align-items: center; justify-content: center; padding: 24px;
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal {
+    width: 560px; max-width: 100%; max-height: 88vh; display: flex; flex-direction: column;
+    background: var(--panel); border: 1px solid var(--border); border-radius: 9px;
+    box-shadow: 0 20px 60px rgba(0,0,0,.28); overflow: hidden;
+  }
+  .modal-head {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 12px 18px; border-bottom: 1px solid var(--border);
+    font-size: 14px; font-weight: 600; flex: none;
+  }
+  .modal-close {
+    border: 0; background: transparent; font-size: 22px; line-height: 1;
+    color: var(--muted); padding: 0 4px; cursor: pointer;
+  }
+  .modal-close:hover { color: var(--danger); }
+  /* 关于页 */
+  .help-page { flex: 1; overflow: auto; padding: 26px 30px; background: var(--code-bg); }
+  .help-page h2 { font-size: 20px; margin: 0 0 4px; color: var(--text); }
+  .help-page .version { color: var(--primary); font-size: 13px; font-weight: 600; margin-bottom: 20px; }
+  .help-page h3 { font-size: 13px; color: var(--text); margin: 18px 0 8px; padding-bottom: 5px; border-bottom: 1px solid var(--border); }
+  .help-page p, .help-page li { color: #4e5969; font-size: 13px; line-height: 1.9; margin: 0; }
+  .help-page ul { margin: 0; padding-left: 18px; }
+  .help-page .kv { display: flex; gap: 8px; margin: 3px 0; }
+  .help-page .kv .k { color: var(--muted); min-width: 56px; }
+  .help-page a { color: var(--primary); text-decoration: none; }
+  .help-page a:hover { text-decoration: underline; }
+  .help-page .brandmark {
+    font-family: Consolas, monospace; font-size: 15px; color: var(--primary);
+    background: #eef3ff; border: 1px solid #d6e2ff; border-radius: 5px;
+    padding: 2px 8px; display: inline-block;
+  }
+  #status.ok { color: var(--success); }
+  #status.error { color: var(--danger); }
+  #loading {
+    position: fixed; inset: 0; background: var(--bg);
+    display: flex; align-items: center; justify-content: center;
+    color: var(--muted); font-size: 14px; z-index: 99;
+  }
+</style>
+</head>
+<body>
+
+<div id="loading">正在启动…</div>
+
+<header>
+  <div class="menubar">
+    <div class="menu" id="menuFile">
+      <div class="menu-label" id="menuFileLabel">文件</div>
+      <div class="menu-dropdown">
+        <div class="menu-item" data-act="open">打开文件</div>
+        <div class="menu-item" data-act="sample">载入示例</div>
+        <div class="sep"></div>
+        <div class="menu-item" data-act="save">保存 JSON</div>
+      </div>
+    </div>
+    <div class="menu" id="menuAbout">
+      <div class="menu-label" id="menuAboutLabel">关于</div>
+    </div>
+  </div>
+  <span class="header-desc">格式化 · Key 排序 · 数组排序 · 压缩 · 树形预览</span>
+</header>
+
+<div class="toolbar">
+  <div class="group">
+    <button id="btnFormat" class="primary">格式化</button>
+    <button id="btnMinify">压缩</button>
+    <button id="btnSortKeys">Key 排序</button>
+    <button id="btnSortArray">数组排序</button>
+  </div>
+  <div class="divider"></div>
+  <div class="group">
+    <span class="hint">排序字段</span>
+    <input type="text" id="sortKey" placeholder="id 或 user.name" title="支持嵌套路径，用点分隔">
+    <select id="sortDir" title="排序方向">
+      <option value="asc">升序</option><option value="desc">降序</option>
+    </select>
+  </div>
+  <div class="divider"></div>
+  <div class="group">
+    <label title="数组排序时同时按 a-z 0-9 排列对象 key"><input type="checkbox" id="arrAlsoSort">同时排 Key</label>
+    <select id="indent" title="缩进空格数">
+      <option value="2">缩进 2</option><option value="4">缩进 4</option>
+    </select>
+  </div>
+  <div class="divider"></div>
+  <div class="group">
+    <button id="btnCopy" class="ghost">复制 JSON</button>
+    <button id="btnClear" class="ghost">清空</button>
+  </div>
+</div>
+
+<main>
+  <section class="pane">
+    <div class="pane-head"><span>JSON 编辑区</span><span class="meta" id="inputMeta">0 字符 · 0 行</span></div>
+    <div class="find-bar">
+      <input type="text" id="textFind" placeholder="查找文本…">
+      <button class="find-btn" id="btnFindPrev" title="上一个">‹</button>
+      <button class="find-btn" id="btnFindNext" title="下一个">›</button>
+      <span class="find-count" id="findCount">0/0</span>
+      <span class="tip">处理结果直接写回此处，可直接编辑、选中</span>
+    </div>
+    <div class="code-stack">
+      <div class="code-layer" aria-hidden="true"><div class="code-inner" id="inputHighlight"></div></div>
+      <textarea id="input" class="code-input" spellcheck="false" placeholder="在这里粘贴 JSON，或用顶部菜单“文件 → 打开文件”…"></textarea>
+    </div>
+  </section>
+  <section class="pane">
+    <div class="pane-head"><span>树形预览</span><span class="meta" id="treeMeta">0 节点</span></div>
+    <div class="view" id="treeView">
+      <div class="tree-toolbar">
+        <button id="btnExpandAll">展开全部</button>
+        <button id="btnCollapseAll">折叠全部</button>
+        <input type="text" id="treeSearch" placeholder="搜索 key / value">
+        <button class="find-btn" id="btnNodePrev" title="上一节点">‹</button>
+        <button class="find-btn" id="btnNodeNext" title="下一节点">›</button>
+        <span class="find-count" id="nodeCount">0/0</span>
+        <button id="btnRefreshTree">刷新</button>
+      </div>
+      <div id="tree"><div class="empty" style="padding:12px">暂无内容，请在左侧输入 JSON</div></div>
+    </div>
+  </section>
+</main>
+
+<div class="ctx-menu" id="ctxMenu">
+  <div class="item" data-action="key">复制 键名</div>
+  <div class="item" data-action="value">复制 键值</div>
+  <div class="item" data-action="path">复制 路径</div>
+  <div class="sep"></div>
+  <div class="item" data-action="content">复制 节点内容</div>
+  <div class="item" data-action="keyvalue">复制 键名键值</div>
+  <div class="item" data-action="mapvalue">复制 MAP式内容</div>
+  <div class="sep"></div>
+  <div class="item" data-action="samepath">复制 同路径键值</div>
+  <div class="item" data-action="pretty">复制 节点内容带格式</div>
+</div>
+
+<div class="modal-backdrop" id="aboutModal">
+  <div class="modal">
+    <div class="modal-head">
+      <span>关于 ZJsonTool</span>
+      <button class="modal-close" id="btnAboutClose" title="关闭">×</button>
+    </div>
+    <div class="help-page">
+      <h2>ZJsonTool</h2>
+      <div class="version">版本 v1.0.0</div>
+
+      <h3>作者</h3>
+      <div class="kv"><span class="k">作者</span><span>ZJ</span></div>
+      <div class="kv"><span class="k">邮箱</span><span><a href="mailto:909060453@qq.com">909060453@qq.com</a></span></div>
+
+      <h3>简介</h3>
+      <p>一个本地 JSON 工具：格式化、Key 排序、数组排序、压缩、树形预览与节点操作。所有处理在本地完成，不联网。</p>
+
+      <h3>使用说明</h3>
+      <ul>
+        <li>在左侧编辑区粘贴或打开 JSON，处理结果会直接写回该编辑区（原始内容不保留）。</li>
+        <li>格式化：按选定缩进美化；Key 排序：递归按 a-z 0-9 排列对象 key；数组排序：按指定字段（支持 user.id 嵌套）排列对象数组。</li>
+        <li>压缩：移除空白与换行；编辑区顶部可查找文本并高亮定位。</li>
+        <li>树形预览：可折叠节点、搜索 key/value，右键节点复制键名/键值/路径/节点内容/MAP 式内容/同路径键值等。</li>
+        <li>保存 JSON / 复制 JSON：操作的是编辑区当前内容。</li>
+      </ul>
+
+      <h3>Key 排序规则</h3>
+      <p>字母 a→z 在前，数字 0→9 在后，自然排序，不区分大小写。</p>
+    </div>
+  </div>
+</div>
+
+<footer>
+  <span id="status">就绪</span>
+  <span>ZJsonTool v1.0.0 · Key 排序：字母 a→z 在前，数字 0→9 在后（自然排序，不区分大小写）</span>
+</footer>
+
+<script>
+(function () {
+  const $ = (id) => document.getElementById(id);
+  const input = $('input');
+  const status = $('status');
+  const tree = $('tree');
+  const ctxMenu = $('ctxMenu');
+  const nodeInfo = new WeakMap();
+  let menuInfo = null;
+  let treeTimer = null;
+  let treeRoot = null;
+  let nodeHits = [];
+  let nodeHitIndex = -1;
+  let textHits = [];
+  let textHitIndex = -1;
+
+  function setStatus(msg, type) {
+    status.textContent = msg;
+    status.className = type || '';
+  }
+  function updateMeta() {
+    const t = input.value;
+    $('inputMeta').textContent = t.length + ' 字符 · ' + (t ? t.split('\n').length : 0) + ' 行';
+  }
+  function escapeHtml(s) {
+    return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  }
+
+  // 处理结果直接写回同一个编辑区；不再保留原始输入副本。
+  function showResult(r) {
+    if (!r) return;
+    input.value = r.result;
+    updateMeta();
+    runTextFind();
+    renderTree();
+    setStatus('处理完成', 'ok');
+  }
+  async function call(method) {
+    const args = Array.prototype.slice.call(arguments, 1);
+    try {
+      const api = window.pywebview.api;
+      if (!api) { setStatus('后端尚未就绪', 'error'); return null; }
+      if (typeof api[method] !== 'function') {
+        setStatus('后端方法不可用：' + method + '（请重启程序）', 'error'); return null;
+      }
+      const r = await api[method].apply(api, args);
+      if (!r || !r.ok) { setStatus((r && r.error) || '处理失败', 'error'); return null; }
+      return r;
+    } catch (e) {
+      setStatus('调用失败：' + e, 'error'); return null;
+    }
+  }
+  function indentValue() { return parseInt($('indent').value, 10); }
+  function text() { return input.value; }
+
+  function valueClass(v) {
+    if (v === null) return 'null';
+    if (typeof v === 'string') return 'string';
+    if (typeof v === 'number') return 'number';
+    if (typeof v === 'boolean') return 'boolean';
+    return 'other';
+  }
+  function displayValue(v) {
+    if (v === null) return 'null';
+    if (typeof v === 'string') return '"' + v.replace(/\n/g, '\\n') + '"';
+    return String(v);
+  }
+  function pathString(path) {
+    let s = '';
+    for (const p of path) {
+      if (typeof p === 'number') s += '[' + p + ']';
+      else s += (s ? '.' : '') + p;
+    }
+    return s;
+  }
+
+  // 把路径里的数组下标换成 *，用于收集同路径节点
+  function pathPattern(path) {
+    return path.map(function (p) { return typeof p === 'number' ? '*' : String(p); }).join('\u0001');
+  }
+  function collectByPattern(node, path, pattern, out) {
+    if (node === null || node === undefined) return;
+    // 先判命中再判类型：叶子节点（字符串/数字/布尔）也可能是目标，不能被 typeof 检查挡掉
+    if (path.length > 0 && pathPattern(path) === pattern) { out.push(node); return; }
+    if (typeof node !== 'object') return;
+    for (const k of Object.keys(node)) {
+      const seg = Array.isArray(node) ? Number(k) : k;
+      collectByPattern(node[k], path.concat(seg), pattern, out);
+    }
+  }
+
+  function buildNode(key, value, path, parent, depth) {
+    const wrapper = document.createElement('div');
+    wrapper.className = 'tree-node';
+    const isContainer = value !== null && typeof value === 'object';
+    const row = document.createElement('div');
+    row.className = 'tree-row' + (isContainer ? ' container' : '');
+    row.style.paddingLeft = (8 + depth * 18) + 'px';
+    nodeInfo.set(row, { key: key, value: value, path: path, parent: parent });
+
+    const toggle = document.createElement('span');
+    toggle.className = 'tree-toggle' + (isContainer ? '' : ' leaf');
+    toggle.textContent = isContainer ? '▼' : '·';
+    row.appendChild(toggle);
+
+    const keySpan = document.createElement('span');
+    keySpan.className = 'tree-key';
+    keySpan.textContent = String(key) + ': ';
+    row.appendChild(keySpan);
+
+    if (isContainer) {
+      const isArray = Array.isArray(value);
+      const count = Object.keys(value).length;
+      const typeSpan = document.createElement('span');
+      typeSpan.className = 'tree-type';
+      typeSpan.textContent = (isArray ? 'Array' : 'Object') + ' (' + count + ')';
+      row.appendChild(typeSpan);
+      const children = document.createElement('div');
+      children.className = 'tree-children';
+      for (const k of Object.keys(value)) {
+        // 数组下标统一存为数字：pathString 才能输出 [1]、pathPattern 才能转成 * 收集同路径节点
+        const seg = Array.isArray(value) ? Number(k) : k;
+        children.appendChild(buildNode(k, value[k], path.concat(seg), value, depth + 1));
+      }
+      const doToggle = function (e) {
+        if (e && e.target === toggle) e.stopPropagation();
+        const collapsed = children.style.display === 'none';
+        children.style.display = collapsed ? '' : 'none';
+        toggle.textContent = collapsed ? '▼' : '▶';
+      };
+      row.onclick = doToggle;
+      toggle.onclick = doToggle;
+      wrapper.appendChild(row);
+      wrapper.appendChild(children);
+    } else {
+      const valSpan = document.createElement('span');
+      valSpan.className = 'tree-value ' + valueClass(value);
+      valSpan.textContent = displayValue(value);
+      row.appendChild(valSpan);
+      wrapper.appendChild(row);
+    }
+    return wrapper;
+  }
+
+  function renderTree() {
+    // 只有一个数据源：编辑区内容（处理结果已经写回这里）
+    const raw = input.value.trim();
+    if (!raw) {
+      tree.innerHTML = '<div class="empty" style="padding:12px">暂无内容，请在左侧输入 JSON</div>';
+      $('treeMeta').textContent = '0 节点';
+      return;
+    }
+    let data;
+    try {
+      data = JSON.parse(raw);
+    } catch (e) {
+      tree.innerHTML = '<div class="tree-error">JSON 解析失败：' + escapeHtml(e.message) + '</div>';
+      $('treeMeta').textContent = '0 节点';
+      return;
+    }
+    tree.innerHTML = '';
+    treeRoot = data;
+    tree.appendChild(buildNode('root', data, [], null, 0));
+    $('treeMeta').textContent = tree.querySelectorAll('.tree-row').length + ' 节点';
+    applySearch($('treeSearch').value);
+  }
+
+  function setAllCollapsed(collapsed) {
+    const groups = tree.querySelectorAll('.tree-children');
+    groups.forEach(function (g) { g.style.display = collapsed ? 'none' : ''; });
+    const toggles = tree.querySelectorAll('.tree-toggle:not(.leaf)');
+    toggles.forEach(function (t) { t.textContent = collapsed ? '▶' : '▼'; });
+  }
+
+  function applySearch(term) {
+    term = (term || '').trim().toLowerCase();
+    nodeHits = [];
+    nodeHitIndex = -1;
+    tree.querySelectorAll('.tree-row').forEach(function (r) {
+      r.classList.remove('match');
+      r.classList.remove('goto-match');
+    });
+    if (!term) { $('nodeCount').textContent = '0/0'; return; }
+    tree.querySelectorAll('.tree-row').forEach(function (r) {
+      if (r.textContent.toLowerCase().indexOf(term) === -1) return;
+      r.classList.add('match');
+      nodeHits.push(r);
+      let p = r.parentElement;
+      while (p && p !== tree) {
+        if (p.classList && p.classList.contains('tree-children')) {
+          p.style.display = '';
+          const pr = p.previousElementSibling;
+          if (pr) {
+            const t = pr.querySelector('.tree-toggle');
+            if (t) t.textContent = '▼';
+          }
+        }
+        p = p.parentElement;
+      }
+    });
+    $('nodeCount').textContent = nodeHits.length ? '1/' + nodeHits.length : '0/0';
+    if (nodeHits.length) gotoNodeHit(0);
+  }
+
+  function gotoNodeHit(i) {
+    if (!nodeHits.length) return;
+    nodeHits.forEach(function (r) { r.classList.remove('goto-match'); });
+    nodeHitIndex = (i + nodeHits.length) % nodeHits.length;
+    const row = nodeHits[nodeHitIndex];
+    row.classList.add('goto-match');
+    row.scrollIntoView({ block: 'center' });
+    $('nodeCount').textContent = (nodeHitIndex + 1) + '/' + nodeHits.length;
+  }
+
+  // 计算每个字符的语法类别（key/string/number/boolean/null），供语法着色与查找高亮叠加使用
+  function syntaxClasses(text) {
+    const classes = new Array(text.length).fill(null);
+    const re = /("(?:\\u[a-zA-Z0-9]{4}|\\[^u]|[^\\"])*"(\s*:)?|\b(?:true|false)\b|\bnull\b|-?\d+(?:\.\d*)?(?:[eE][+\-]?\d+)?)/g;
+    let m;
+    while ((m = re.exec(text)) !== null) {
+      const token = m[1];
+      let cls = 'number';
+      if (token.charAt(0) === '"') cls = /:$/.test(token) ? 'key' : 'string';
+      else if (/^(true|false)$/.test(token)) cls = 'boolean';
+      else if (token === 'null') cls = 'null';
+      for (let i = m.index; i < m.index + token.length; i++) classes[i] = cls;
+    }
+    return classes;
+  }
+
+  // 编辑区高亮层：JSON 语法着色 + 查找命中色块精准叠加。
+  // 按「语法类 + 是否命中 + 是否当前项」把文本切成连续片段分别包裹，避免 <mark> 破坏 <span> 结构。
+  function renderInputHighlight() {
+    const layer = $('inputHighlight');
+    if (!layer) return;
+    const text = input.value;
+    if (!text) { layer.innerHTML = '\u200b'; layer.style.transform = 'translate(' + (-input.scrollLeft) + 'px,' + (-input.scrollTop) + 'px)'; return; }
+
+    const classes = syntaxClasses(text);
+    const termLen = $('textFind').value.length;
+    const marked = new Array(text.length).fill(-1);
+    for (let i = 0; i < textHits.length; i++) {
+      for (let p = textHits[i]; p < textHits[i] + termLen && p < text.length; p++) marked[p] = i;
+    }
+
+    let html = '', start = 0;
+    while (start < text.length) {
+      const cls = classes[start], hit = marked[start];
+      let end = start + 1;
+      while (end < text.length && classes[end] === cls && marked[end] === hit) end++;
+      let piece = escapeHtml(text.slice(start, end));
+      if (hit >= 0) piece = '<mark' + (hit === textHitIndex ? ' class="current"' : '') + '>' + piece + '</mark>';
+      if (cls) piece = '<span class="' + cls + '">' + piece + '</span>';
+      html += piece;
+      start = end;
+    }
+    layer.innerHTML = html + '\u200b';
+    layer.style.transform = 'translate(' + (-input.scrollLeft) + 'px,' + (-input.scrollTop) + 'px)';
+  }
+
+  function computeTextHits() {
+    const term = $('textFind').value.toLowerCase();
+    const hay = input.value.toLowerCase();
+    textHits = [];
+    if (term) {
+      let from = 0;
+      while (from <= hay.length) {
+        const pos = hay.indexOf(term, from);
+        if (pos === -1) break;
+        textHits.push(pos);
+        from = pos + Math.max(term.length, 1);
+      }
+    }
+  }
+
+  function runTextFind() {
+    computeTextHits();
+    textHitIndex = textHits.length ? 0 : -1;
+    $('findCount').textContent = textHits.length ? '1/' + textHits.length : '0/0';
+    if (textHits.length) gotoTextHit(0);
+    else renderInputHighlight();
+  }
+
+  // 编辑 JSON 时重算命中但保留当前命中序号，不滚动、不抢焦点，保证可连续输入
+  function refreshTextFindOnEdit() {
+    computeTextHits();
+    if (!textHits.length) textHitIndex = -1;
+    else textHitIndex = Math.max(0, Math.min(textHitIndex < 0 ? 0 : textHitIndex, textHits.length - 1));
+    $('findCount').textContent = textHits.length ? (textHitIndex + 1) + '/' + textHits.length : '0/0';
+    renderInputHighlight();
+  }
+
+  function gotoTextHit(i) {
+    if (!textHits.length) return;
+    textHitIndex = (i + textHits.length) % textHits.length;
+    renderInputHighlight();
+    // 只滚动、不 focus / setSelectionRange —— 焦点必须留在查找框，保证可连续输入
+    const start = textHits[textHitIndex];
+    const line = input.value.slice(0, start).split('\n').length - 1;
+    input.scrollTop = Math.max(0, line * 20 - input.clientHeight / 2);
+    $('findCount').textContent = (textHitIndex + 1) + '/' + textHits.length;
+  }
+
+  async function copyText(s) {
+    try {
+      await navigator.clipboard.writeText(s);
+    } catch (e) {
+      const ta = document.createElement('textarea');
+      ta.value = s; ta.style.position = 'fixed'; ta.style.opacity = '0';
+      document.body.appendChild(ta); ta.select();
+      document.execCommand('copy'); document.body.removeChild(ta);
+    }
+  }
+
+  function scalarValue(v) {
+    if (v === null) return 'null';
+    if (typeof v === 'object') return JSON.stringify(v);
+    return String(v);
+  }
+
+  async function doMenuAction(action) {
+    if (!menuInfo) return;
+    const key = menuInfo.key, value = menuInfo.value;
+    const path = menuInfo.path;
+    let out = '';
+    switch (action) {
+      case 'key': out = String(key); break;
+      case 'value': out = scalarValue(value); break;
+      case 'path': out = path.length ? pathString(path) : String(key); break;
+      case 'content': out = JSON.stringify(value); break;
+      case 'keyvalue': out = String(key) + ' : ' + JSON.stringify(value); break;
+      case 'mapvalue': out = String(key) + '=' + scalarValue(value); break;
+      case 'samepath': {
+        const found = [];
+        if (treeRoot !== null) {
+          collectByPattern(treeRoot, [], pathPattern(path), found);
+        }
+        out = found.map(scalarValue).join('\n');
+        break;
+      }
+      case 'pretty': out = JSON.stringify(value, null, 2); break;
+    }
+    await copyText(out);
+    setStatus('已复制：' + action, 'ok');
+  }
+
+  tree.addEventListener('contextmenu', function (e) {
+    const row = e.target.closest ? e.target.closest('.tree-row') : null;
+    if (!row) return;
+    e.preventDefault();
+    menuInfo = nodeInfo.get(row) || null;
+    if (!menuInfo) return;
+    const w = 170, h = 280;
+    ctxMenu.style.left = Math.min(e.clientX, window.innerWidth - w - 8) + 'px';
+    ctxMenu.style.top = Math.min(e.clientY, window.innerHeight - h - 8) + 'px';
+    ctxMenu.style.display = 'block';
+  });
+
+  ctxMenu.addEventListener('click', function (e) {
+    const item = e.target.closest ? e.target.closest('.item') : null;
+    if (!item) return;
+    const action = item.getAttribute('data-action');
+    ctxMenu.style.display = 'none';
+    doMenuAction(action);
+  });
+
+  document.addEventListener('click', function (e) {
+    if (ctxMenu.style.display === 'block' && !ctxMenu.contains(e.target)) {
+      ctxMenu.style.display = 'none';
+    }
+  });
+
+  const aboutModal = $('aboutModal');
+  function openAbout() { aboutModal.classList.add('open'); }
+  function closeAbout() { aboutModal.classList.remove('open'); }
+  $('btnAboutClose').onclick = closeAbout;
+  aboutModal.onclick = function (e) { if (e.target === aboutModal) closeAbout(); };
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && aboutModal.classList.contains('open')) closeAbout();
+  });
+
+  $('btnExpandAll').onclick = function () { setAllCollapsed(false); };
+  $('btnCollapseAll').onclick = function () { setAllCollapsed(true); };
+  $('btnRefreshTree').onclick = function () { renderTree(); setStatus('树已刷新', 'ok'); };
+  $('treeSearch').addEventListener('input', function () { applySearch(this.value); });
+  $('btnNodePrev').onclick = function () { gotoNodeHit(nodeHitIndex - 1); };
+  $('btnNodeNext').onclick = function () { gotoNodeHit(nodeHitIndex + 1); };
+
+  $('textFind').addEventListener('input', runTextFind);
+  $('btnFindPrev').onclick = function () { gotoTextHit(textHitIndex - 1); };
+  $('btnFindNext').onclick = function () { gotoTextHit(textHitIndex + 1); };
+
+  // 编辑区输入：有查找词时重算命中（保留序号），否则仅同步高亮；树延迟刷新
+  input.addEventListener('input', function () {
+    updateMeta();
+    if ($('textFind').value) refreshTextFindOnEdit();
+    else renderInputHighlight();
+    clearTimeout(treeTimer);
+    treeTimer = setTimeout(renderTree, 400);
+  });
+  input.addEventListener('scroll', renderInputHighlight);
+
+  $('btnFormat').onclick = async function () {
+    showResult(await call('format', text(), false, indentValue()));
+  };
+  $('btnSortKeys').onclick = async function () {
+    showResult(await call('format', text(), true, indentValue()));
+  };
+  $('btnSortArray').onclick = async function () {
+    showResult(await call('sort_arrays', text(), $('sortKey').value,
+      $('sortDir').value === 'desc', $('arrAlsoSort').checked, indentValue()));
+  };
+  $('btnMinify').onclick = async function () {
+    showResult(await call('minify', text(), false));
+  };
+  async function openFile() {
+    const r = await call('open_file');
+    if (r && r.content !== undefined) {
+      input.value = r.content;
+      updateMeta();
+      runTextFind();
+      renderTree();
+      setStatus('已打开 ' + r.path, 'ok');
+    }
+  }
+  async function saveJson() {
+    const content = input.value;
+    if (!content.trim()) { setStatus('没有可保存的 JSON', 'error'); return; }
+    const r = await call('save_file', content);
+    if (r) setStatus('已保存 ' + r.path, 'ok');
+  }
+  $('btnCopy').onclick = async function () {
+    const content = input.value;
+    if (!content.trim()) { setStatus('没有可复制的 JSON', 'error'); return; }
+    await copyText(content);
+    setStatus('已复制到剪贴板', 'ok');
+  };
+  $('btnClear').onclick = function () {
+    input.value = '';
+    $('textFind').value = '';
+    updateMeta();
+    runTextFind();
+    tree.innerHTML = '<div class="empty" style="padding:12px">暂无内容，请在左侧输入 JSON</div>';
+    $('treeMeta').textContent = '0 节点';
+    setStatus('已清空');
+  };
+  function loadSample() {
+    input.value = JSON.stringify({
+      zebra: 3,
+      alpha: { zeta: 1, "10": "ten", beta: [3, 1, 2] },
+      items: [
+        { id: 3, name: "Charlie", user: { id: 2 } },
+        { id: 1, name: "Alpha", user: { id: 9 } },
+        { id: 2, name: "Bravo", user: { id: 1 } }
+      ],
+      "2key": "数字键排在字母后",
+      enabled: true
+    }, null, 2);
+    updateMeta();
+    runTextFind();
+    renderTree();
+    setStatus('示例已载入', 'ok');
+  }
+
+  // 头部菜单：文件（打开/示例/保存）、关于
+  function closeMenus() {
+    $('menuFile').classList.remove('open');
+  }
+  $('menuFileLabel').onclick = function (e) {
+    e.stopPropagation();
+    $('menuFile').classList.toggle('open');
+  };
+  $('menuFile').querySelectorAll('.menu-item').forEach(function (item) {
+    item.onclick = function () {
+      closeMenus();
+      const act = item.getAttribute('data-act');
+      if (act === 'open') openFile();
+      else if (act === 'sample') loadSample();
+      else if (act === 'save') saveJson();
+    };
+  });
+  $('menuAboutLabel').onclick = function (e) {
+    e.stopPropagation();
+    closeMenus();
+    openAbout();
+  };
+  document.addEventListener('click', function (e) {
+    if ($('menuFile').classList.contains('open') && !$('menuFile').contains(e.target)) closeMenus();
+  });
+
+  // 初始化：渲染一次编辑区高亮层
+  renderInputHighlight();
+
+  window.addEventListener('pywebviewready', function () {
+    $('loading').style.display = 'none';
+    setStatus('就绪');
+  });
+  setTimeout(function () { $('loading').style.display = 'none'; }, 3000);
+})();
+</script>
+</body>
+</html>

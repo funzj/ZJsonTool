@@ -1,0 +1,21 @@
+# Python
+__pycache__/
+*.py[cod]
+
+# PyInstaller 构建产物
+build/
+dist/
+*.spec
+
+# 图标草稿/预览（正式图标 app.ico 保留）
+icon_option_*.png
+icon_preview.png
+
+# 打包好的 exe（仅作为 GitHub Release 附件发布）
+*.exe
+
+# 编辑器 / 系统
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
