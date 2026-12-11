@@ -243,7 +243,7 @@ def main():
     if EMBEDDED_HTML == '__HTML_PLACEHOLDER__':
         raise RuntimeError('HTML 未内嵌，请先运行注入脚本')
     window = webview.create_window(
-        '格式化 · Key 排序 · 数组排序 · 压缩 · 树形预览',
+        'ZJsonTool v1.0.0',
         html=EMBEDDED_HTML,
         js_api=api,
         width=1260,
