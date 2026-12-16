@@ -137,7 +137,8 @@ HIDDEN = [
     'Crypto.Hash.MD5', 'Crypto.Cipher.AES', 'Crypto.Cipher.DES', 'Crypto.Cipher.DES3',
     'Crypto.PublicKey.RSA',
     'Crypto.Cipher.PKCS1_v1_5', 'Crypto.Cipher.PKCS1_OAEP',
-    'Crypto.Signature.pkcs1_15', 'Crypto.Hash.SHA256', 'Crypto.Hash.SHA1',
+    'Crypto.Signature.pkcs1_15', 'Crypto.Hash.SHA1', 'Crypto.Hash.SHA224',
+    'Crypto.Hash.SHA256', 'Crypto.Hash.SHA384', 'Crypto.Hash.SHA512',
     'gmssl.sm2', 'gmssl.sm3', 'gmssl.sm4', 'gmssl.func',
 ]
 hidden_args = []
