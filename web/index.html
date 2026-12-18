@@ -468,6 +468,7 @@
             </select>
             <label id="syJasyptAlgoLabel" style="min-width:auto;display:none">方案</label>
             <select id="syJasyptAlgo" title="Jasypt 算法套件（jasypt.encryptor.algorithm）" style="display:none;flex:1.6">
+              <option value="PBEWithMD5AndDES">MD5 + DES（老算法）</option>
               <option value="PBEWITHHMACSHA512ANDAES_256">HMAC-SHA512 + AES-256（默认）</option>
               <option value="PBEWITHHMACSHA256ANDAES_256">HMAC-SHA256 + AES-256</option>
               <option value="PBEWITHHMACSHA512ANDAES_128">HMAC-SHA512 + AES-128</option>
@@ -502,7 +503,7 @@
           </div>
           <div class="crypto-row" id="syJasyptRow" style="display:none">
             <label>迭代次数</label>
-            <input type="text" id="syIter" class="key-input" value="1000" placeholder="PBKDF2 迭代次数，默认 1000">
+            <input type="text" id="syIter" class="key-input" value="1000" placeholder="密钥派生迭代次数，默认 1000">
           </div>
           <div class="crypto-row">
             <label id="syKeyLabel">密钥</label>
@@ -1255,12 +1256,18 @@
     syModeChanged();
     if (isJasypt) {
       const suite = $('syJasyptAlgo').value;
-      const hashM = (suite.match(/HMAC(SHA\d+)/) || [])[1] || 'SHA512';
-      const bitsM = (suite.match(/AES_(\d+)/) || [])[1] || '256';
+      const iters = parseInt($('syIter').value, 10) || 1000;
       $('syKey').placeholder = 'Jasypt 主密码（jasypt.encryptor.password）';
-      $('syMsg').textContent = 'Jasypt ' + suite + '：PBKDF2-HMAC-' + hashM + '（' +
-        (parseInt($('syIter').value, 10) || 1000) + ' 次）派生密钥 + AES-' + bitsM +
-        '-CBC，随机盐/IV，密文为 Base64。方案须与项目 jasypt.encryptor.algorithm 一致。';
+      if (/^PBEWITHMD5ANDDES$/i.test(suite)) {
+        $('syMsg').textContent = 'Jasypt PBEWithMD5AndDES：PBKDF1-MD5（' + iters +
+          ' 次）派生 16 字节（前 8 字节 DES 密钥 / 后 8 字节 IV），DES-CBC，随机 8 字节盐前置，密文为 Base64。方案须与项目 jasypt.encryptor.algorithm 一致。';
+      } else {
+        const hashM = (suite.match(/HMAC(SHA\d+)/) || [])[1] || 'SHA512';
+        const bitsM = (suite.match(/AES_(\d+)/) || [])[1] || '256';
+        $('syMsg').textContent = 'Jasypt ' + suite + '：PBKDF2-HMAC-' + hashM + '（' + iters +
+          ' 次）派生密钥 + AES-' + bitsM +
+          '-CBC，随机盐/IV，密文为 Base64。方案须与项目 jasypt.encryptor.algorithm 一致。';
+      }
       $('syMsg').className = 'crypto-hint';
       return;
     }
